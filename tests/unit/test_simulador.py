@@ -27,8 +27,20 @@ async def test_mtr_idempotente(cliente: httpx.AsyncClient) -> None:
     r3 = await cliente.post("/mtr", json=corpo, headers={"Idempotency-Key": "k2"})
     assert r1.status_code == 201
     assert r1.json()["numero"] == r2.json()["numero"] != r3.json()["numero"]
+    assert r1.json()["numero"].startswith("MTR-")
     sem_residuos = await cliente.post("/mtr", json={}, headers={"Idempotency-Key": "k3"})
     assert sem_residuos.status_code == 400
+
+
+async def test_numeros_de_mtr_unicos_entre_reinicios(cliente: httpx.AsyncClient) -> None:
+    """Regressão: o contador em memória recomeçava do 1 a cada restart do simulador."""
+    corpo = {"residuos": [{"material": "PAPELAO"}]}
+    numeros = set()
+    for i in range(50):
+        simulador._mtr_emitidos.clear()  # simula o restart (estado em memória perdido)
+        r = await cliente.post("/mtr", json=corpo, headers={"Idempotency-Key": f"k{i}"})
+        numeros.add(r.json()["numero"])
+    assert len(numeros) == 50
 
 
 async def test_falha_simulada(cliente: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:

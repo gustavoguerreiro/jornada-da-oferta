@@ -1,5 +1,6 @@
 """Demonstração da jornada da oferta contra o ambiente rodando (docker compose up).
 
+    make demo                                   # usa a porta escolhida pelo `make up-dev`
     uv run python scripts/demo.py               # API em http://localhost:8000
     API_URL=http://localhost:8010 uv run python scripts/demo.py
 
@@ -12,11 +13,23 @@ import random
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 import httpx
 
-API = os.getenv("API_URL", "http://localhost:8000")
+
+def _api_do_env_dev() -> str | None:
+    """API_URL gravada pelo `make up-dev` (que escolhe portas livres)."""
+    arquivo = Path(__file__).resolve().parent.parent / ".env.dev"
+    if arquivo.exists():
+        for linha in arquivo.read_text(encoding="utf-8").splitlines():
+            if linha.startswith("API_URL="):
+                return linha.split("=", 1)[1].strip()
+    return None
+
+
+API = os.getenv("API_URL") or _api_do_env_dev() or "http://localhost:8000"
 cliente = httpx.Client(base_url=API, timeout=30)
 
 

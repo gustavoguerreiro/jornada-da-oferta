@@ -10,9 +10,9 @@ Execução: uvicorn jornada.simulador.app:app --port 8081
 import asyncio
 import os
 import random
+import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
-from itertools import count
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException
@@ -33,7 +33,6 @@ PRECOS_BASE_KG: dict[str, Decimal] = {
 
 app = FastAPI(title="Simulador de parceiros", version="0.1.0")
 _mtr_emitidos: dict[str, dict[str, Any]] = {}
-_sequencia = count(1)
 
 
 async def _comportamento_de_rede() -> None:
@@ -72,7 +71,9 @@ async def emitir_mtr(
     if not dados.get("residuos"):
         raise HTTPException(status_code=400, detail="MTR sem resíduos")
     registro = {
-        "numero": f"MTR-{datetime.now(UTC):%Y}-{next(_sequencia):06d}",
+        # Número globalmente único, como num emissor real. (Um contador em memória
+        # recomeçava do 1 a cada restart do simulador e colidia com MTRs já gravados.)
+        "numero": f"MTR-{datetime.now(UTC):%Y}-{secrets.token_hex(4).upper()}",
         "emitido_em": datetime.now(UTC).isoformat(),
         "coleta_id": dados.get("coleta_id"),
     }

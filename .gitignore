@@ -20,3 +20,5 @@ infra/terraform/*.tfplan
 
 # Notas pessoais de preparação (não versionar)
 notas-entrevista/
+.env.dev
+.k8s-*.yaml

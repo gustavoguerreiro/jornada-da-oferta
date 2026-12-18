@@ -95,16 +95,31 @@ Detalhes e decisões: [docs/arquitetura.md](docs/arquitetura.md) e [docs/adr/](d
 
 ## Como rodar
 
-Pré-requisitos: Docker e [uv](https://docs.astral.sh/uv/).
+Pré-requisitos: Docker, [uv](https://docs.astral.sh/uv/) e `make`.
 
 ```bash
-docker compose up -d --build        # api, worker, beat, notificações, simulador, infra
-uv run python scripts/demo.py       # percorre a jornada inteira contra o ambiente
+make up-dev
 ```
 
-- API e documentação interativa: http://localhost:8000/docs
+Um comando só: constrói a imagem, sobe tudo (api, worker, beat, notificações, simulador,
+Postgres, Redis e RabbitMQ), **espera todos os serviços ficarem saudáveis**, roda a
+demonstração da jornada completa e abre o Swagger no navegador. Se alguma porta
+(8000, 5432...) já estiver ocupada, ele **escolhe a próxima livre** sozinho e mostra os
+endereços no final.
+
+| Comando | O que faz |
+|---|---|
+| `make up-dev` | Sobe tudo, roda a demo e abre o Swagger |
+| `make up-dev-sem-demo` | Só sobe o ambiente |
+| `make demo` | Roda a demonstração de novo |
+| `make logs` | Acompanha api, worker e notificações (os retries aparecem aqui) |
+| `make down-dev` / `make limpar` | Derruba (mantendo / apagando os dados) |
+
+Sem `make`: `uv run python scripts/subir_dev.py` faz o mesmo. Ou, na mão,
+`docker compose up -d --build` e depois `uv run python scripts/demo.py`.
+
+- API e documentação interativa: http://localhost:8000/docs (ou a porta mostrada pelo `make up-dev`)
 - Painel do RabbitMQ: http://localhost:15672 (jornada / jornada)
-- Porta ocupada? `API_PORTA=8010 docker compose up -d` e `API_URL=http://localhost:8010 uv run python scripts/demo.py`
 
 A demo usa **APIs reais** (ViaCEP, Nominatim) e mostra, entre outras coisas: o reenvio
 idempotente, um CEP inválido sendo rejeitado, o ranking de compradores por distância,
