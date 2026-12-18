@@ -39,4 +39,7 @@ USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://localhost:8000/saude/vivo', timeout=2)" || exit 1
-CMD ["uvicorn", "jornada.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# --timeout-keep-alive 75: maior que o idle timeout do ALB (60 s). Com o padrão do uvicorn
+# (5 s), o servidor fecha conexões que o balanceador ainda considera abertas -> 502 intermitente.
+CMD ["uvicorn", "jornada.api.main:app", "--host", "0.0.0.0", "--port", "8000", \
+     "--proxy-headers", "--forwarded-allow-ips", "*", "--timeout-keep-alive", "75"]
