@@ -1,0 +1,122 @@
+# Ambiente completo de desenvolvimento: `docker compose up --build`
+#
+#   api            FastAPI                    http://localhost:8000/docs
+#   worker         Celery (enriquecimento, matching, MTR, relay do outbox)
+#   beat           Celery beat (agenda o relay do outbox)
+#   notificacoes   microsserviço consumidor de eventos (RabbitMQ)
+#   simulador      APIs de parceiros (cotação, MTR) com falhas simuladas
+#   migracao       roda `alembic upgrade head` e termina
+#   postgres / redis / rabbitmq (painel: http://localhost:15672  jornada/jornada)
+
+x-app: &app
+  build: .
+  image: jornada-da-oferta:local
+  environment: &env
+    JORNADA_DATABASE_URL: postgresql+asyncpg://jornada:jornada@postgres:5432/jornada
+    JORNADA_REDIS_URL: redis://redis:6379/0
+    JORNADA_CELERY_RESULT_BACKEND: redis://redis:6379/1
+    JORNADA_RABBITMQ_URL: amqp://jornada:jornada@rabbitmq:5672//
+    JORNADA_SIMULADOR_URL: http://simulador:8081
+    JORNADA_NIVEL_LOG: INFO
+  restart: unless-stopped
+
+x-depende-infra: &depende-infra
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+  migracao:
+    condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: jornada
+      POSTGRES_PASSWORD: jornada
+      POSTGRES_DB: jornada
+    ports: ["5432:5432"]
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jornada -d jornada"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: jornada
+      RABBITMQ_DEFAULT_PASS: jornada
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migracao:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    depends_on: *depende-infra
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "jornada.worker.celery_app", "worker",
+              "-Q", "ofertas,integracoes,outbox", "--concurrency", "4", "--loglevel", "INFO"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A jornada.worker.celery_app inspect ping -d celery@$$HOSTNAME --timeout 5"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on: *depende-infra
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "jornada.worker.celery_app", "beat",
+              "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck:
+      disable: true
+    depends_on: *depende-infra
+
+  notificacoes:
+    <<: *app
+    command: ["python", "-m", "jornada.notificacoes.consumidor"]
+    healthcheck:
+      disable: true
+    depends_on: *depende-infra
+
+  simulador:
+    <<: *app
+    command: ["uvicorn", "jornada.simulador.app:app", "--host", "0.0.0.0", "--port", "8081"]
+    environment:
+      <<: *env
+      SIMULADOR_TAXA_FALHA: "0.3"
+      SIMULADOR_LATENCIA_MAX_MS: "400"
+    ports: ["8081:8081"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/saude', timeout=2)"]
+      interval: 15s
+
+volumes:
+  postgres:
