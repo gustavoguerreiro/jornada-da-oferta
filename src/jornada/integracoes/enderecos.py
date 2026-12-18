@@ -1,16 +1,19 @@
-"""Integrações de endereço: ViaCEP (endereço) e BrasilAPI/Nominatim (coordenadas).
+"""Integrações de endereço: ViaCEP (endereço) e Nominatim/BrasilAPI (coordenadas).
 
 As coordenadas passam por uma cadeia de provedores com fallback:
-1. BrasilAPI CEP v2 (às vezes traz coordenadas);
-2. Nominatim/OpenStreetMap a partir do endereço textual.
+1. Nominatim/OpenStreetMap a partir do endereço textual (precisão de rua);
+2. BrasilAPI CEP v2. Na prática ela devolve o centro da cidade para vários CEPs (todos
+   os de São Paulo testados vieram com a mesma coordenada), então é só o último recurso.
+   Ver docs/adr/0005-geocodificacao.md.
 Todas as respostas ficam no Redis: CEP é um dado praticamente imutável, e as APIs
-públicas têm limite de uso.
+públicas têm limite de uso. O Nominatim exige no máximo 1 requisição por segundo, o que
+é garantido por um espaçador distribuído (vale para todos os workers ao mesmo tempo).
 """
 
 import logging
 from typing import Any, TypedDict
 
-from jornada.cache import Cache
+from jornada.cache import Cache, Espacador
 from jornada.integracoes.http import ClienteIntegracao, ErroIntegracaoPermanente
 
 logger = logging.getLogger(__name__)
@@ -45,7 +48,11 @@ class ServicoEnderecos:
         url_nominatim: str = "https://nominatim.openstreetmap.org",
         ttl: int = 604800,
         ttl_negativo: int = 3600,
+        espacador: Espacador | None = None,
+        intervalo_espacador_ms: int = 1100,
     ) -> None:
+        self._espacador = espacador
+        self._intervalo_espacador_ms = intervalo_espacador_ms
         self._viacep = viacep
         self._brasilapi = brasilapi
         self._nominatim = nominatim
@@ -82,7 +89,7 @@ class ServicoEnderecos:
 
     async def buscar_coordenadas(self, endereco: Endereco) -> Coordenadas | None:
         async def consultar() -> Coordenadas | None:
-            for provedor in (self._coordenadas_brasilapi, self._coordenadas_nominatim):
+            for provedor in (self._coordenadas_nominatim, self._coordenadas_brasilapi):
                 try:
                     coordenadas = await provedor(endereco)
                 except ErroIntegracaoPermanente as exc:
@@ -113,6 +120,8 @@ class ServicoEnderecos:
             "format": "jsonv2",
             "limit": "1",
         }
+        if self._espacador is not None:
+            await self._espacador.aguardar("nominatim", self._intervalo_espacador_ms)
         resposta = await self._nominatim.requisitar(
             "GET", f"{self._url_nominatim}/search", params=params
         )

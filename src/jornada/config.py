@@ -22,6 +22,7 @@ class Configuracoes(BaseSettings):
     brasilapi_url: str = "https://brasilapi.com.br/api"
     simulador_url: str = "http://localhost:8081"
     http_timeout_segundos: float = 5.0
+    intervalo_nominatim_ms: int = 1100  # política de uso: no máximo 1 req/s
 
     # Cache (segundos)
     ttl_cache_cep: int = 60 * 60 * 24 * 7  # CEP quase nunca muda

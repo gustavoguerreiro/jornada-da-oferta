@@ -1,5 +1,6 @@
 """Usos do Redis: cache-aside, idempotência de requisições e rate limiting."""
 
+import asyncio
 import hashlib
 import json
 import time
@@ -133,3 +134,25 @@ class LimitadorTaxa:
             raise LimiteExcedido(
                 f"Limite de {limite} requisições a cada {janela_segundos}s excedido."
             )
+
+
+class Espacador:
+    """Garante um intervalo mínimo entre chamadas a um recurso, entre TODOS os processos.
+
+    Diferente do LimitadorTaxa (que recusa o excesso), aqui a chamada espera a vez. Serve
+    para respeitar a política de uso de APIs públicas (ex.: Nominatim, 1 req/s) mesmo com
+    vários workers Celery em paralelo. Usa SET NX PX: quem consegue a chave pode chamar,
+    e a chave expira sozinha depois do intervalo.
+    """
+
+    def __init__(self, redis: Redis, espera_s: float = 0.05) -> None:
+        self._redis = redis
+        self._espera_s = espera_s
+
+    async def aguardar(self, recurso: str, intervalo_ms: int, timeout_s: float = 10.0) -> None:
+        chave = f"espacador:{recurso}"
+        limite = time.monotonic() + timeout_s
+        while not await self._redis.set(chave, "1", nx=True, px=intervalo_ms):
+            if time.monotonic() > limite:
+                raise TimeoutError(f"Tempo esgotado esperando a vez de chamar {recurso}.")
+            await asyncio.sleep(self._espera_s)

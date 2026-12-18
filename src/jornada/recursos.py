@@ -12,7 +12,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from jornada.cache import Cache, Idempotencia, LimitadorTaxa
+from jornada.cache import Cache, Espacador, Idempotencia, LimitadorTaxa
 from jornada.config import Configuracoes
 from jornada.db import criar_engine, criar_fabrica_sessoes
 from jornada.integracoes.enderecos import ServicoEnderecos
@@ -57,6 +57,8 @@ def montar_recursos(
             url_brasilapi=config.brasilapi_url,
             ttl=config.ttl_cache_cep,
             ttl_negativo=config.ttl_cache_cep_invalido,
+            espacador=Espacador(redis),
+            intervalo_espacador_ms=config.intervalo_nominatim_ms,
         ),
         cotacao=ServicoCotacao(
             ClienteIntegracao(http, "cotacao"),

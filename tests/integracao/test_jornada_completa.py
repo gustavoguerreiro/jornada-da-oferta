@@ -27,7 +27,13 @@ async def test_jornada_completa(
     novo_comprador: Any,
 ) -> None:
     mockar_cep(api_externa)
-    mockar_cep(api_externa, cep="04538133", lat="-23.5868", lon="-46.6822")
+    mockar_cep(
+        api_externa,
+        cep="04538133",
+        lat="-23.5868",
+        lon="-46.6822",
+        logradouro="Avenida Brigadeiro Faria Lima",
+    )
     mockar_cotacao(api_externa, "0.70")
 
     gerador = await novo_gerador()

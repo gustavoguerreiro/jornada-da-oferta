@@ -65,6 +65,7 @@ def config(url_postgres: str, url_redis: str) -> Configuracoes:
         brasilapi_url=BRASILAPI,
         simulador_url=SIMULADOR,
         limite_propostas_por_minuto=5,
+        intervalo_nominatim_ms=5,
     )
 
 
@@ -179,24 +180,32 @@ def novo_comprador(cliente: httpx.AsyncClient) -> Any:
     return _criar
 
 
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+
+
 def mockar_cep(
     roteador: respx.MockRouter,
     cep: str = "01310100",
     lat: str | None = "-23.5613",
     lon: str | None = "-46.6565",
+    logradouro: str = "Avenida Paulista",
 ) -> None:
+    """ViaCEP devolve o endereço; Nominatim devolve as coordenadas (ou nada, se lat=None)."""
+    roteador.get(NOMINATIM, params__contains={"street": logradouro}).respond(
+        json=[{"lat": lat, "lon": lon}] if lat else []
+    )
     roteador.get(f"{VIACEP}/{cep}/json/").respond(
         json={
             "cep": cep,
-            "logradouro": "Avenida Paulista",
+            "logradouro": logradouro,
             "bairro": "Bela Vista",
             "localidade": "São Paulo",
             "uf": "SP",
         }
     )
-    coordenadas = {"latitude": lat, "longitude": lon} if lat else {}
+    # BrasilAPI (fallback) sem coordenadas: os testes de fallback configuram à parte.
     roteador.get(f"{BRASILAPI}/cep/v2/{cep}").respond(
-        json={"cep": cep, "location": {"type": "Point", "coordinates": coordenadas}}
+        json={"cep": cep, "location": {"type": "Point", "coordinates": {}}}
     )
 
 

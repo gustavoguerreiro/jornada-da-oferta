@@ -20,8 +20,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY README.md alembic.ini ./
 COPY src ./src
 COPY migrations ./migrations
+# --reinstall-package: o wheel do próprio projeto nunca vem do cache do uv
+# (sem isso, mudanças em src/ podiam não entrar na imagem).
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-editable
+    uv sync --frozen --no-dev --no-editable --reinstall-package jornada-da-oferta
 
 # ---------------------------------------------------------------- runtime
 FROM python:${PYTHON_VERSION}-slim AS runtime
