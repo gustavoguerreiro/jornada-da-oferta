@@ -1,0 +1,36 @@
+# KEDA: escala o worker pelo tamanho das filas no RabbitMQ (de 1 a 10 pods).
+# HPA por CPU não serve bem aqui: o worker passa a maior parte do tempo esperando APIs
+# externas (CPU baixa) mesmo com milhares de tarefas acumuladas.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: rabbitmq
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: jornada-segredos
+      key: JORNADA_RABBITMQ_URL
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  cooldownPeriod: 300
+  triggers:
+    - type: rabbitmq
+      authenticationRef: {name: rabbitmq}
+      metadata:
+        queueName: integracoes
+        mode: QueueLength
+        value: "50" # ~50 mensagens por pod
+    - type: rabbitmq
+      authenticationRef: {name: rabbitmq}
+      metadata:
+        queueName: ofertas
+        mode: QueueLength
+        value: "100"

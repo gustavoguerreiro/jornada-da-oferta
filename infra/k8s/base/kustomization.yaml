@@ -1,0 +1,19 @@
+# Base: o que é igual em qualquer cluster. Os overlays (local, producao) ajustam o resto.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: jornada
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: jornada-da-oferta
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - api.yaml
+  - worker.yaml
+  - beat.yaml
+  - notificacoes.yaml
+  - migracao.yaml
+  - network-policy.yaml

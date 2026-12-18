@@ -1,0 +1,6 @@
+# cp backend.hcl.example backend.hcl && terraform init -backend-config=backend.hcl
+bucket         = "minha-empresa-terraform-state"
+key            = "jornada-da-oferta/homologacao.tfstate"
+region         = "sa-east-1"
+dynamodb_table = "terraform-locks"
+encrypt        = true

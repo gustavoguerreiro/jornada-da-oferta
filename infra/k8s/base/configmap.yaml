@@ -1,0 +1,9 @@
+# Configuração NÃO sensível. URLs com senha ficam no Secret "jornada-segredos",
+# criado por cada overlay (local: gerado; produção: sincronizado do AWS Secrets Manager).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jornada-config
+data:
+  JORNADA_NIVEL_LOG: INFO
+  JORNADA_SIMULADOR_URL: http://simulador:8081

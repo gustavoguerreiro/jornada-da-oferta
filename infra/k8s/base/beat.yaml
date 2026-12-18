@@ -1,0 +1,33 @@
+# Celery beat (agendador do relay do outbox). Exatamente UMA réplica, sempre:
+# strategy Recreate derruba o pod antigo antes de criar o novo (nunca dois beats juntos).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beat
+  labels: {app.kubernetes.io/name: beat}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: beat}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: beat}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: app
+          image: jornada-da-oferta
+          args: [celery, -A, jornada.worker.celery_app, beat, --loglevel, INFO,
+                 --schedule, /tmp/celerybeat-schedule]
+          envFrom:
+            - configMapRef: {name: jornada-config}
+            - secretRef: {name: jornada-segredos}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}

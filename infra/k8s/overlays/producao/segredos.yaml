@@ -1,0 +1,39 @@
+# External Secrets Operator: copia o segredo do AWS Secrets Manager (criado pelo
+# Terraform) para um Secret do Kubernetes e mantém sincronizado (rotação de senha
+# chega aos pods sem ninguém copiar valores à mão).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-leitor
+  annotations:
+    # IRSA: esta service account assume uma role IAM que só lê o segredo da aplicação.
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/jornada-producao-leitor-segredos
+---
+apiVersion: external-secrets.io/v1beta1
+kind: SecretStore
+metadata:
+  name: aws-secrets-manager
+spec:
+  provider:
+    aws:
+      service: SecretsManager
+      region: sa-east-1
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: external-secrets-leitor
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: jornada-segredos
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: aws-secrets-manager
+    kind: SecretStore
+  target:
+    name: jornada-segredos
+  dataFrom:
+    - extract:
+        key: jornada-producao/app # JSON com JORNADA_DATABASE_URL, JORNADA_REDIS_URL...

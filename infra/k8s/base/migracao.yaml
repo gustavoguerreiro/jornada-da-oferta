@@ -1,0 +1,29 @@
+# Job de migração: roda `alembic upgrade head` uma vez e termina.
+# A cada deploy: kubectl delete job migracao -n jornada --ignore-not-found && kubectl apply -k ...
+# (com Argo CD/Helm, vira um hook "PreSync"/"pre-upgrade" e isso é automático).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migracao
+  labels: {app.kubernetes.io/name: migracao}
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: migracao}
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: app
+          image: jornada-da-oferta
+          args: [alembic, upgrade, head]
+          envFrom:
+            - configMapRef: {name: jornada-config}
+            - secretRef: {name: jornada-segredos}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}

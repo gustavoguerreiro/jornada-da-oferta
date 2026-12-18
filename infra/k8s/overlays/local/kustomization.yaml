@@ -1,0 +1,48 @@
+# Overlay LOCAL (kind/minikube): sobe também Postgres, Redis, RabbitMQ e o simulador
+# dentro do cluster. Em produção eles são serviços gerenciados (RDS, ElastiCache, Amazon MQ).
+#
+#   kind create cluster --name jornada
+#   docker build -t jornada-da-oferta:local . && kind load docker-image jornada-da-oferta:local --name jornada
+#   kubectl apply -k infra/k8s/overlays/local
+#   kubectl -n jornada port-forward svc/api 8000:80
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: jornada
+
+resources:
+  - ../../base
+  - infra.yaml
+
+images:
+  - name: jornada-da-oferta
+    newName: jornada-da-oferta
+    newTag: local
+
+# Segredo gerado a partir de literais: só para desenvolvimento.
+secretGenerator:
+  - name: jornada-segredos
+    options: {disableNameSuffixHash: true}
+    literals:
+      - JORNADA_DATABASE_URL=postgresql+asyncpg://jornada:jornada@postgres:5432/jornada
+      - JORNADA_REDIS_URL=redis://redis:6379/0
+      - JORNADA_CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - JORNADA_RABBITMQ_URL=amqp://jornada:jornada@rabbitmq:5672//
+
+patches:
+  # Uma réplica de cada é suficiente localmente.
+  - target: {kind: Deployment, name: "api|notificacoes"}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target: {kind: HorizontalPodAutoscaler, name: api}
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+  # A imagem local não está num registro: nunca tentar baixar.
+  - target: {kind: "Deployment|Job"}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent

@@ -1,0 +1,48 @@
+# Deploy na AWS (ECS Fargate). Disparo MANUAL: o projeto não mantém um ambiente no ar,
+# mas o pipeline está pronto. Pré-requisitos (ver docs/terraform-explicado.md):
+#   - `terraform apply` feito em infra/terraform
+#   - secret AWS_ROLE_ARN: role IAM assumida via OIDC (sem chave de acesso guardada no GitHub)
+#   - variables AWS_REGION, ECR_REPOSITORIO, ECS_CLUSTER
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: Ambiente de destino
+        type: choice
+        options: [homologacao, producao]
+        default: homologacao
+
+permissions:
+  id-token: write   # OIDC com a AWS
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.ambiente }}  # producao pode exigir aprovação manual
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build e push da imagem
+        env:
+          IMAGEM: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORIO }}:${{ github.sha }}
+        run: |
+          docker build -t "$IMAGEM" .
+          docker push "$IMAGEM"
+          echo "IMAGEM=$IMAGEM" >> "$GITHUB_ENV"
+
+      - name: Migrações + rolling update dos serviços
+        run: ./scripts/deploy_ecs.sh "$IMAGEM"

@@ -1,0 +1,37 @@
+# Overlay PRODUÇÃO (ex.: EKS). Postgres/Redis/RabbitMQ são gerenciados pela AWS (ver
+# infra/terraform); o cluster só roda a aplicação.
+# Pré-requisitos no cluster: AWS Load Balancer Controller, External Secrets Operator, KEDA.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: jornada
+
+resources:
+  - ../../base
+  - segredos.yaml
+  - ingress.yaml
+  - keda-worker.yaml
+
+images:
+  - name: jornada-da-oferta
+    newName: 123456789012.dkr.ecr.sa-east-1.amazonaws.com/jornada/app
+    newTag: SUBSTITUIR_PELO_SHA_DO_COMMIT # o pipeline faz: kustomize edit set image ...
+
+patches:
+  - target: {kind: Deployment, name: api}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  - target: {kind: HorizontalPodAutoscaler, name: api}
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 12
+  - target: {kind: ConfigMap, name: jornada-config}
+    patch: |-
+      - op: replace
+        path: /data/JORNADA_SIMULADOR_URL
+        value: https://parceiros.exemplo.com.br

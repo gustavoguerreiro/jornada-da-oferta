@@ -1,0 +1,39 @@
+# Worker Celery. Escala pelo tamanho da fila em produção (KEDA, ver overlays/producao).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels: {app.kubernetes.io/name: worker}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: worker}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: worker}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      # Tempo para o "warm shutdown" do Celery terminar a tarefa em andamento.
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: app
+          image: jornada-da-oferta
+          args: [celery, -A, jornada.worker.celery_app, worker,
+                 -Q, "ofertas,integracoes,outbox", --concurrency, "4", --loglevel, INFO]
+          envFrom:
+            - configMapRef: {name: jornada-config}
+            - secretRef: {name: jornada-segredos}
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          livenessProbe:
+            exec:
+              command: [sh, -c, "celery -A jornada.worker.celery_app inspect ping -d celery@$HOSTNAME --timeout 10"]
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 20
