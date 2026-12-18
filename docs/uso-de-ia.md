@@ -16,7 +16,7 @@ onde ela acelerou, onde errou e quais salvaguardas evitaram que os erros chegass
 
 ## Salvaguardas (por que confiar no resultado)
 
-1. **Testes como contrato**: 79 testes, 97% de cobertura, com Postgres e Redis reais.
+1. **Testes como contrato**: 80 testes, 97% de cobertura, com Postgres e Redis reais.
    O código gerado só era aceito com os testes verdes.
 2. **Checagem estática rígida**: `mypy --strict` e `ruff` (incluindo regras de segurança)
    pegaram vários deslizes antes de qualquer execução.

@@ -134,7 +134,7 @@ uv run pytest --cov          # sobe Postgres e Redis descartáveis (testcontaine
 uv run ruff check . && uv run ruff format --check . && uv run mypy
 ```
 
-- **79 testes**, **97% de cobertura** (o CI falha abaixo de 85%).
+- **80 testes**, **97% de cobertura** (o CI falha abaixo de 85%).
 - Os testes de integração usam **Postgres e Redis reais**, e o esquema é criado pelas
   **migrações do Alembic** (as migrações também são testadas).
 - Concorrência testada de verdade: 5 aceites simultâneos em 5 conexões, só 1 vence; dois
@@ -218,7 +218,7 @@ e roteirização de veículos com capacidade (**Clarke-Wright** O(n² log n) + *
 | Redis (cache e dados) | `cache.py` (cache, idempotência, rate limit, espaçador) e backend do Celery |
 | APIs externas e integrações | `integracoes/` (ViaCEP, Nominatim, BrasilAPI, cotação, MTR) |
 | Algoritmos e otimização | `algoritmos/` + [docs/algoritmos.md](docs/algoritmos.md) |
-| pytest + coverage | `tests/` (79 testes, 97%), gate de 85% no CI |
+| pytest + coverage | `tests/` (80 testes, 97%), gate de 85% no CI |
 | Linters | ruff + mypy strict + pre-commit |
 | Docker | `Dockerfile`, `docker-compose.yml` |
 | AWS | `infra/terraform` |
