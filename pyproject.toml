@@ -72,6 +72,7 @@ ignore = [
     "PLC0415",  # imports locais para dependências opcionais (testcontainers)
 ]
 "src/jornada/simulador/**" = ["S311"]  # aleatoriedade proposital no simulador
+"scripts/**" = ["S311", "S101", "PLR0915", "E501"]  # script de demonstração, narrativo
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.Path"]

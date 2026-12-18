@@ -260,7 +260,7 @@ def main() -> None:
         for n in reversed(get(f"/notificacoes/{pessoa}")[:8]):
             print(f"     [{n['tipo_evento']}] {n['mensagem']}")
 
-    titulo("Fim! Explore em {}/docs e no painel do RabbitMQ (http://localhost:15672)".format(API))
+    titulo(f"Fim! Explore em {API}/docs e no painel do RabbitMQ (http://localhost:15672)")
 
 
 if __name__ == "__main__":
