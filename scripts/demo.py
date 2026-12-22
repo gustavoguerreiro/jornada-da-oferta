@@ -13,6 +13,7 @@ import random
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -239,7 +240,7 @@ def main() -> None:
         {
             "comprador_id": comprador_alvo,
             "capacidade_caminhao_kg": "3000",
-            "data_prevista": "2026-12-21",
+            "data_prevista": (date.today() + timedelta(days=2)).isoformat(),
         },
     )
     enderecos = {o["id"]: get(f"/ofertas/{o['id']}")["logradouro"] for o in ofertas}
