@@ -48,6 +48,15 @@ uv run python scripts/demo.py                  # a mesma demo do docker compose
 kind delete cluster --name jornada
 ```
 
+Validado num cluster kind: a demo completa passa dentro do Kubernetes. Rodar de verdade
+revelou dois problemas que a validação de schema do CI não pega:
+- `runAsNonRoot` com `USER app` no Dockerfile: o Kubernetes só verifica UID **numérico**, e o
+  pod ficava em `CreateContainerConfigError`. Agora a imagem usa `USER 10001`.
+- A readiness do RabbitMQ local rodava um comando antes do servidor e causava reinícios.
+  Agora é uma checagem de porta (`tcpSocket`).
+
+O kind não traz o metrics-server, então o HPA mostra `<unknown>` para CPU localmente.
+
 Comandos úteis para investigar:
 ```bash
 kubectl -n jornada describe pod <pod>          # eventos: imagem não encontrada, probe falhando, OOM...

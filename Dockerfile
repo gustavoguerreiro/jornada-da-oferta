@@ -27,7 +27,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # ---------------------------------------------------------------- runtime
 FROM python:${PYTHON_VERSION}-slim AS runtime
-RUN groupadd --system app && useradd --system --gid app --home /app app
+# UID numérico de propósito: com runAsNonRoot, o Kubernetes só consegue confirmar que o
+# usuário não é root pelo número. Com `USER app` o pod nem inicia (CreateContainerConfigError).
+RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --home /app --no-create-home app
 WORKDIR /app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
 COPY --from=build --chown=app:app /app/alembic.ini /app/alembic.ini
@@ -35,7 +37,7 @@ COPY --from=build --chown=app:app /app/migrations /app/migrations
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
-USER app
+USER 10001
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://localhost:8000/saude/vivo', timeout=2)" || exit 1
